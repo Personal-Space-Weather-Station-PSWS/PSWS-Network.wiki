@@ -1,5 +1,3 @@
-# DASI Phase 2 Build-Out
-
 This is the second phase of DASI (Distributed Array of Small Instruments). Originally conceived by Dr Nathaniel Frissell of the [University of Scranton](https://www.scranton.edu/) , it started in 2019. It was a proof of concept which included:
 
    * Building about 30 small software-defined receivers. These use a [Raspberry Pi 4](https://www.raspberrypi.com/products/raspberry-pi-4-model-b/) (microcomputer) paired with a simple radio designed by [Case Western Reserve University](https://case.edu/) . These are to be strategically located to cover areas not currently covered, including Antarctica.
