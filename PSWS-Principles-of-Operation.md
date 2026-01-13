@@ -84,12 +84,11 @@ The fields in the trigger directory are delimited by the character sequence "_#"
 - Instrument name or number - name was used originally, but found to be unsuitable because two users can inadvertently create same name. This is still supported, but new stations are required to use the instrument number.
 - Date-Time of upload - mainly for record keeping and debugging
 
->[!note] Trigger Directory Examples  
-`cOBS2024-01-28T00-00_#20_#2024-01-28T20:16` 
+#### Trigger Directory Examples  
+`cOBS2024-01-28T00-00_#20_#2024-01-28T20:16`
 `mOBS2024-01-01T00:00_#Magnetometer2_#2024-01-28T02:59`
 
->[!warning] Warning
-Colons in the time above may cause compatibility problems when file is used on Windows.
+Note: Colons in the time above may cause compatibility problems when file is used on Windows.
 
 ### Watchdog Service Configuration
 The watchdog service is configured using the standard method of creating a `.service` file within `/etc/systemd/system` similar to:
