@@ -154,7 +154,136 @@ Arguments sent to programs above:
 - instrument ID (from instruments table; numeric)
 - trigger datetime (e.g., 2024-01-01T00:00; alphanumeric)
 ## User Accounts
+## Station Uploading Layouts
+There are several devices in the growing list of instrument types that can upload to PSWS. They are, in order of when they were developed:
+
+- Grape 1 Legacy
+- Grape 1 DRF
+- Grape 2
+- rx888
+- TAPR magnetometer  
+    
+Except for the magnetometer, these are all based on Software Defined Receivers. Each system has a different approach to data uploading (although one of the goals of the Phase II project is to unify all data collection to a single scheme). Some detail about each of these systems can be found below; look below this page in the table of contents for information on how each of the systems uploads.
+### Grape 1 Legacy
+The Grape 1 Legacy system is described [here](https://hamsci.org/grape-1-fldigi-overview-specifications-sourcing) . Briefly, it is a single frequency SDR consisting of a small receiver (pluggable to select 5, 10, and 15 MHZ) and a Raspberry Pi 4 single board computer. Based on Ubuntu, it runs the program fldigi, which finds the frequency with the strongest amplitude, and creates a CSV file, recording one measurement of frequency and amplitude per second. The system daily uploads to the [WWV ARC](https://dev.azure.com/HamSCI/PSWSNetwork/_wiki/wikis/PSWSNetwork.wiki/18/Grape-1-Legacy-Uploading) web server. These uploads include metadata about the data content both in the file name and in a header within the CSV file. Contact Dave Swartz, W0DAS [mailto:swartzdaveco@gmail.com](mailto:swartzdaveco@gmail.com) for help with WWV ARC club server.
+
+_Future plan is to modify these to upload to PSWS_
+
+File naming convention:  
+`Date-time-node#-systemtype-grid-FRQ-stationfrequency`
+
+An example:
+`2024-08-01T000000Z_N0000001_G1_EN91fh_FRQ_WWV5.csv` 
+
+In the above:
+- date-time is 2024-08-01 00:00 UTC
+- node number is N0000001
+- system type is G1(Grape 1)
+- grid is EN91fh
+- station and frequency is WWV at 5 MHz
+
+### Grape 1 DRF
+The Grape 1 DRF system is described [here](https://hamsci.org/grape-1-drf-overview-specifications-sourcing) . Based on the same small receiver board as the Grape 1 Legacy, it also uses a Raspberry Pi running Ubuntu. Briefly, the receiver board outputs a ~1 kHz signal locked to the frequency of WWV which is input into a "sound card" (actually a USB sound chip); the sound card is read by a gnuradio-based signal processing module and output as a Digital RF file.  
+
+Each day at 00:00 UTC, the previous day's observation is closed out and uploaded. The uploader uses [lftp](https://en.wikipedia.org/wiki/Lftp) which allows you to combine a series of unix commands to be executed on the server. The actual command is:
+
+``` bash
+command = "lftp -e 'set net:limit-rate " + throttle + ";mirror --exclude tmp.* -R --verbose " + source_path + " " + obs + ";chmod 775 " + obs + ";mkdir " + triggerDir + ";chmod 775 " + triggerDir + ";exit' -u " + theStationID + "," + theToken + " sftp://" + central_host + " "
+```
+
+The composite command (to be executed on the server) is in the -e operand, and instructs the server as follows:
+- Set the maximum upload speed to the configured throttle speed
+- Mirror the directory located at the configured source_path location, ignoring files beginning with 'tmp'
+- Set the privileges of the target directory to 775, allowing anyone to read it
+- Create a trigger directory (this will be noticed by the watchdog service, which will execute a process chain to extract metadata about the upload, add the observation to the database, and create a plot when appropriate
+
+#### Uploader Code
+
+``` python
+import os
+from datetime import datetime, timezone
+
+logfile = open("/home/ubuntu/Documents/runGrape/grape.log","a")
+logfile.write("Running uploader\n")
+logfile.close()
+
+parser = configparser.ConfigParser(allow_no_value=True)
+parser.read('/home/ubuntu/Documents/runGrape/uploader.config')
+
+# settings for lftp
+throttle  = parser['spectrum_settings']['throttle']
+
+now = datetime.now(timezone.utc)
+DR_pending = now.strftime('%Y-%m-%dT%H:%M')
+print ("Upload starting " + DR_pending)
+
+# get the OBS# from config file
+obs = parser['spectrum_settings']['obs']
+
+source_path = parser['spectrum_settings']['spectrum_storage'] + "/" + obs + "/"
+
+print("Will attempt to upload observation# " + obs)
+
+theStationID   = parser['profile']['theStationID']
+theToken       = parser['profile']['token_value']  # Do not share this or post publicly
+central_host   = parser['profile']['central_host']
+instrumentID   = parser['spectrum_settings']['instrumentID']
+
+    
+now = datetime.now(timezone.utc)
+DR_pending = now.strftime('%Y-%m-%dT%H:%M')
+print(" ")
+print("Upload starting, time: ",DR_pending)
+
+triggerDir = "c" + obs + "_#" + instrumentID   + "_#" + DR_pending
+    
+# the below is for continuous upload; in filename we use instrumentID instead of DR_pending
+
+command = "lftp -e 'set net:limit-rate " + throttle + ";mirror --exclude tmp.* -R --verbose " + source_path + " " + obs + ";chmod 775 " + obs + ";mkdir " + triggerDir + ";chmod 775 " + triggerDir + ";exit' -u " + theStationID + "," + theToken + " sftp://" + central_host + " " 
+
+
+print("Upload command = '" + command + "'")
+print("Starting upload...")
+os.system(command)
+```
+
+### Grape 2
+The Grape 2, described [here](https://hamsci.org/grape2) , collects WWV signals on the three frequencies of 5, 10, and 15 MHz, all at 8 kilosamples per second. At the time of this writing, collected data is uploaded to the WWV ARV web server. The data is raw data from the A/D converter.
+
+_Future plans: the data is to be converted to DRF and uploaded to the PSWS system. This will result in larger datasets than with the Grape 1, as the Grape1 DRF system outputs data at 10 sps, whereas the Grape 2 operates as 24 ksps, 3 channels as 8 ksps each. DRF compression is able to significantly reduce dataset size._
+
+### rx888 (WSPRDaemon)
+The [rx888 SDR](https://www.rx-888.com/rx/) , also known as the WSPRDaemon as set up for PSWS is described [here](https://hamsci.org/wsprdaemon-grape-overview-specifications-sourcing). The rx888 differs from other PSWS SDRs in that it is a general purpose system capable of monitoring and digitizing the entire spectrum from (claimed) ~10 kHz to 30 MHz (Note 1), and/or a virtually unlimited number of channels within this bandwidth. Based on the modified rx888, this system uses software written by Phil Karn, KA9Q, to extract (as configured) nine channels of frequency standards (WWV on 2.5,5,10,15,20, and 25 MHz, plus CHU on 7 and 14 MHz) from the spectrum.  
+
+For uploading, the collected spectrum data are signal processed to create a DRF database including nine subchannels all at 10 sps. Each day at 00:00 UTC the previous days' observation is closed out and the next day's observation is started; concurrently, the data is converted and uploaded to PSWS.
+
+Modifications include:  
+- Thermal conducting foam packed between the circuit board and case (to solve overheating problem)  
+- Connection to external clock for GPSDO operation, usually a Leo Bodnar GPSDO unit running at 27 MHz  
+- An external shelving filter  
+- An external low-pass filter
+
+### TAPR Magnetometer
+Documentation to come
+
 ## Handling Data Uploads
+Note: the watchdog program needs to be refactored. The following is a _planned_ processing chain. Watchdog (v8 and earlier) calls plotting and then the adder.
+
+1. A user uploads a file (to their own home area and appropriate directory), and creates a proper trigger file (directory).
+2. The watchdog (`psws_watchx.py` running as `psws_watchx.service`) notices the file and calls the appropriate "adder" program (`psws_addCSV.py`, `psws_addOBS.py`, `psws_addMAG.py`, etc.). Watchdog passes along the full path to the uploaded file, with an "event" (the event is the trigger directory name, which contains metadata of observation datetime, instrument, and timestamp of when file was uploaded)
+3. The adder program checks that the instrument exists, that the instrument is of the right type and calls the appropriate plotter program (`plotspectrum_vx.py`, `plotfldigi1.py`, etc.)
+4. The plotter program runs, creating a plot and storing it in `/var/www/html/PSWS/static/PSWS/plots` . If the process of creating the plot is successful, the plot program updates the database to reflect the full path to the plot file (so that it can be displayed when user looks at the observation), and deletes the trigger file. (If the trigger file remains, it tells you that the process chain didn't complete. For diagnostics, see `watchdog.log`).
+
+The call to the plot program is as follows (where the plot program is appropriate for type of data being plotted) 
+
+`/home/bengelke/venv/python3 plotxxxxxx.py -f /fullpath to data -e directory filename -p /var/www/html/PSWS/static/PSWS/plots/plotfilename`
+
+Here, plotfilename is of the form NODENR_INSTRUMENTNR_DATETIME_GRID.png
+
+e.g., N000015_180_2020-01-01T00-00_EM63ek.png
+
+### Task Spooling
+Multiple plot jobs can be submitted to a task queue using [task spooler](https://viric.name/soft/ts/) . This allows any number of plots to be started without overloading the server.
 ## Data Analysis and Plotting
 ## Download Requests
 ## API
