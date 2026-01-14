@@ -153,7 +153,22 @@ Arguments sent to programs above:
 - station ID (e.g., N000001; alphanumeric)
 - instrument ID (from instruments table; numeric)
 - trigger datetime (e.g., 2024-01-01T00:00; alphanumeric)
-## User Accounts
+## User Accounts & Station Creation
+For creation of Accounts and Stations in PSWS, there are two options, both semi-automated:
+
+1. User self-service: a new user opens the PSWS web page and selects the Register Your Station button. This sends the User a confirmation email at the address the user entered; when the user responds to the validation link, Django creates a user account, adding the user to the accounts_profile table. The user then creates a Station; this calls the create_profile_and_station program, which creates a Unix user-ID and a Station (where the stations start with the letter "S" and automatically numbered sequentially). The security related part of this is the Unix account creation.
+2. Administrator-created: Used manually by admin to create a Unix UserID and a Station for importing historical data. The admin uses the command below, which takes the same action as the user self-service function. The admin then needs to manually create an instrument under which to attach data for that station.
+
+Example of usage of the manual station creation function:
+
+```bash
+python manage.py create_profile_and_station --username johndoe6 --password mypassword --email john@example.com --station_id N000014 --nickname "John's Station" --latitude 34.05 --longitude -118.25 --city "Los Angeles" --state "CA" --postal_code "90001" --antenna_1 "Test_antenna" --antenna_2 "NA" --street_address "1234 Nowhere Drive" --phone_number "123456789"
+```
+
+Note that the node designations have an alphabetic followed by 6 numbers. This differs from the CWRU design which contains an alphabetic (always "N" as of time of this writing) followed by 7 numbers. As of Jan. 2025, the plan is to allow Grape 1 Legacy and Grape 2 users to continue uploading using the 7 number node plan, and for PSWS to drop the first number (the millions place) for imports and uploads.
+
+The create_profile_and_station code is located in `/src/apps/stations/management/commands`
+
 ## Station Uploading Layouts
 There are several devices in the growing list of instrument types that can upload to PSWS. They are, in order of when they were developed:
 
