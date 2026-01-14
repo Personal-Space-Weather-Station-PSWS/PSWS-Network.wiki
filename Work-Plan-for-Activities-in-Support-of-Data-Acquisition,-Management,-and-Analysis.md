@@ -1,0 +1,10 @@
+The plan assumes a start on Jan. 6, 2025 and runs for four years, which will be adjusted as required if an award is received. The “Segments” correspond roughly to years, although some segments run more than one year due to subtasks that carry over from one calendar year to the next. The project will be managed to PMBOK® standards, using a hybrid (waterfall combined with agile) approach. A high level overview of activities is as follows:
+
+1. The first activity will be to revise this project plan to include the latest knowledge of system requirements as well as to refine time estimates.
+2. Server upgrades will add capacity to the existing server and bring the operating system to th newest version to support a larger data load and new data exchange / data analysis actvities.
+3. A Dashboard with automated notifications to users and system administrators will be added to quickly advise them of any unusual situations or system errors.
+4. A Data Quality system will be implemented to clean data as it is received and detect problems with data.
+5. A Mass Data Application Programming Interface (API) will be implemented to provide researchers with ways to move larger amounts of data in and out of the system.
+6. A subsystem to handle the unique needs ot Very Low Frequency data will be added.
+7. An Advanced Data Analysis system will be designed and implemented. This is anticipated to include several tools of use to science researchers, such as the ability to display/compare spectra and magnetometer data from multiple stations and possibly to include selected data from CEDAR sources and various satellite data collections. The detailed requirements for this system will be developed in concert with active science researchers as part of Segment 3 of the project.
+8. Provision is made to archive the data collection to high capacity tape (typically LTO tape at highest density available when system is implemented) in case funding ends. Archive tapes, if produced, will be written redundantly and with copies both onsite and at an offsite vault such as Iron Mountain.
